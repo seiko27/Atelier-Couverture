@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier Album</title>
+<link id="gf" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Cormorant+Garamond:ital,wght@0,400;0,700;1,400;1,700&family=Bodoni+Moda:ital,wght@0,400;0,700;1,400;1,700&family=Cinzel:wght@400;700&family=Montserrat:ital,wght@0,400;0,600;0,700;1,400;1,700&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=DM+Serif+Display&family=Raleway:ital,wght@0,400;0,700;1,400;1,700&family=Oswald:wght@400;700&family=Abril+Fatface&family=Josefin+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Great+Vibes&family=Caveat:wght@400;700&family=Italiana&family=Marcellus&family=Cormorant+SC:wght@400;700&family=Londrina+Solid:wght@400;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="album.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
+</head><body>
+<header>
+  <h1>Atelier Album</h1>
+  <input id="title" aria-label="Nom de l’album" maxlength="80" spellcheck="false">
+  <small id="status" role="status"></small>
+  <span class="sp"></span>
+  <button id="undo" title="Annuler (Ctrl+Z)">↶ Annuler</button><button id="redo" title="Rétablir (Ctrl+Y)">↷ Rétablir</button>
+  <i class="sep"></i>
+  <button id="new">Nouveau</button><button id="open">Ouvrir</button><button id="save" title="Ctrl+S">Enregistrer</button><button id="saveas">Enregistrer sous</button>
+  <button class="p" id="export">Exporter en PDF</button>
+  <a href="index.html" title="Ouvrir l’outil de couvertures">Couvertures</a>
+</header>
+<main>
+<aside id="left">
+  <nav role="tablist"><button data-tab="photos">Photos</button><button data-tab="models">Modèles</button><button data-tab="items">Éléments</button><button data-tab="layers">Calques</button><button data-tab="guides">Repères</button></nav>
+  <section data-pane="photos">
+    <div class="g"><button class="p" id="imp">Importer des photos</button><button id="auto">Remplir l’album</button></div>
+    <div class="row"><select id="sort" aria-label="Ordre des photos"><option value="date">Par date de prise de vue</option><option value="name">Par nom</option><option value="add">Par ordre d’import</option></select><label><input type="checkbox" id="unused"> Non utilisées</label></div>
+    <div id="lib"></div>
+    <p class="hint" id="libhint">Glisse tes photos ici ou directement sur la page. Glisse ensuite une photo sur un cadre pour le remplir.</p>
+  </section>
+  <section data-pane="models" hidden>
+    <div class="seg" id="scope"><button data-s="L">Gauche</button><button data-s="R">Droite</button><button data-s="D">Double page</button></div>
+    <div class="row"><label>Espace <input type="number" id="gap" value="4" min="0" max="50" step="0.5"> mm</label><label><input type="checkbox" id="full"> Sans marges</label></div>
+    <div id="models"></div>
+    <button id="savemodel" class="w">Garder cette mise en page comme modèle</button>
+    <p class="hint">Les photos déjà présentes sont replacées dans les nouveaux cadres.</p>
+  </section>
+  <section data-pane="items" hidden>
+    <h2>Cadres photo</h2><div class="g" id="frames"></div>
+    <h2>Texte</h2><div class="g" id="texts"></div>
+    <h2>Lignes</h2><div class="g" id="lines"></div>
+    <h2>Formes</h2><div class="g" id="shapes"></div>
+    <h2>Couverture</h2><button id="impcover" class="w">Placer un projet de couverture</button>
+    <p class="hint">Choisis un fichier « projet-couverture.json » enregistré avec l’outil de couvertures.</p>
+  </section>
+  <section data-pane="layers" hidden><div id="layers"></div><p class="hint">Le premier de la liste est au premier plan. Un élément verrouillé ne bouge plus : déverrouille-le ici.</p></section>
+  <section data-pane="guides" hidden>
+    <h2>Afficher</h2><div id="views"></div>
+    <h2>Repères</h2>
+    <div class="row"><select id="gdir" aria-label="Sens du repère"><option value="v">Vertical</option><option value="h">Horizontal</option></select><input type="number" id="gpos" step="0.5" value="50" aria-label="Position en mm"> mm <button id="gadd">Ajouter</button></div>
+    <div id="glist"></div>
+    <div class="g"><button id="gall">Copier sur toutes les pages</button><button id="gclr">Tout effacer</button></div>
+    <p class="hint">Ou tire un repère depuis une règle. Ramène-le sur la règle pour le supprimer.</p>
+    <h2>Colonnes par page</h2>
+    <div class="g3"><label>Colonnes<input type="number" data-grid="cols" min="1" max="24"></label><label>Lignes<input type="number" data-grid="rows" min="1" max="24"></label><label>Gouttière<input type="number" data-grid="gut" min="0" max="50" step="0.5"></label></div>
+    <h2>Quadrillage</h2><label>Un carreau tous les <input type="number" data-grid="step" min="1" max="100" step="0.5"> mm</label>
+  </section>
+</aside>
+<div id="center">
+  <div id="stagewrap">
+    <canvas id="rt"></canvas><canvas id="rl"></canvas><div id="corner">mm</div>
+    <div id="stage"><canvas id="c"></canvas><div id="hud" hidden></div><div id="cropbar" hidden>Glisse la photo pour la cadrer, molette pour zoomer <button id="cropok" class="p">Terminer</button></div><div id="dropv" hidden>Dépose tes photos</div></div>
+  </div>
+  <div id="bar">
+    <button id="prev" title="Page précédente (Page ↑)" aria-label="Page précédente">‹</button><b id="pgname"></b><button id="next" title="Page suivante (Page ↓)" aria-label="Page suivante">›</button>
+    <span class="sp"></span>
+    <label><input type="checkbox" id="preview"> Aperçu sans repères</label>
+    <button id="zo" aria-label="Dézoomer">−</button><output id="zv"></output><button id="zi" aria-label="Zoomer">+</button><button id="zf">Ajuster</button>
+  </div>
+  <div id="stripw"><div id="strip"></div><div id="pgact"><button id="padd">Ajouter 2 pages</button><button id="pdup">Dupliquer</button><button id="pdel">Supprimer</button></div></div>
+</div>
+<aside id="right">
+  <div id="pdoc">
+    <h2>Fond des pages</h2>
+    <div class="row" id="bgl"><span class="lab">Gauche</span><span class="col" data-c="bgL"></span></div>
+    <div class="row" id="bgr"><span class="lab">Droite</span><span class="col" data-c="bgR"></span></div>
+    <button id="bgall" class="w">Appliquer à tout l’album</button>
+    <h2>Format</h2><p id="fmtinfo"></p><button id="setup" class="w">Modifier le format</button>
+    <h2>Numéros de page</h2>
+    <label><input type="checkbox" id="fon"> Afficher les numéros</label>
+    <div id="fopt"><div class="row"><select id="fpos" aria-label="Position"><option value="ext">Côté extérieur</option><option value="mid">Au centre</option></select><input type="number" id="fsize" min="5" max="40" aria-label="Taille"> pt</div>
+    <div class="row"><select id="ffont" aria-label="Police"></select></div><div class="row"><span class="col" data-c="folio"></span></div></div>
+    <p class="hint">Sélectionne un élément sur la page pour voir ses réglages.</p>
+  </div>
+  <div id="pobj" hidden>
+    <h2 id="oname"></h2>
+    <div class="g geo"><label>X<input type="number" data-geo="x" step="0.5"></label><label>Y<input type="number" data-geo="y" step="0.5"></label><label>Largeur<input type="number" data-geo="w" step="0.5" min="0.5"></label><label>Hauteur<input type="number" data-geo="h" step="0.5" min="0.5"></label><label>Angle<input type="number" data-geo="a" step="1"></label><label>Opacité<input type="number" data-geo="o" min="0" max="100" step="5"></label></div>
+    <div class="g"><button data-do="dup">Dupliquer</button><button data-do="del">Supprimer</button><button data-do="lock">Verrouiller</button><button data-do="group">Grouper</button></div>
+    <div class="ib" id="zord"></div>
+    <div id="pphoto"><h2>Photo</h2><p id="dpi"></p>
+      <div class="g"><button data-do="crop">Recadrer</button><button data-do="ratio">Cadre à ses proportions</button><button data-do="rot">Pivoter 90°</button><button data-do="flip">Miroir</button><button data-do="empty">Vider le cadre</button><button data-do="swap">Échanger les 2 photos</button></div>
+      <h2>Placer le cadre</h2>
+      <div class="g"><button data-fit="D" class="w2">Sur 2 pages, bord à bord</button><button data-fit="L">Page gauche</button><button data-fit="R">Page droite</button><button data-fit="ML">Marges gauche</button><button data-fit="MR">Marges droite</button></div>
+      <h2>Retouches</h2>
+      <label class="sl">Zoom<input type="range" data-ph="z" min="1" max="5" step="0.01"></label>
+      <label class="sl">Lumière<input type="range" data-adj="b" min="40" max="180"></label><label class="sl">Contraste<input type="range" data-adj="c" min="40" max="180"></label><label class="sl">Couleur<input type="range" data-adj="s" min="0" max="200"></label><label class="sl">Sépia<input type="range" data-adj="p" min="0" max="100"></label>
+      <div class="g"><button data-do="bw">Noir et blanc</button><button data-do="noadj">Sans retouche</button></div>
+      <label class="sl">Coins arrondis<input type="range" data-ph="rad" min="0" max="40" step="0.5"></label>
+    </div>
+    <div id="ptext"><h2>Texte</h2>
+      <select id="tfont" class="w" aria-label="Police"></select>
+      <div class="row"><input type="number" id="tsize" min="4" max="400" step="1" aria-label="Taille en points"> pt <button data-do="bold"><b>G</b></button><button data-do="ital"><i>I</i></button><button data-do="under"><u>S</u></button></div>
+      <div class="ib" id="talign"></div>
+      <label class="sl">Interligne<input type="range" id="tlh" min="0.7" max="3" step="0.05"></label><label class="sl">Espacement<input type="range" id="tcs" min="-100" max="1000" step="10"></label>
+    </div>
+    <div id="pstyle"><h2>Couleur</h2><div class="row" id="rfill"><span class="lab" id="lfill">Remplissage</span><span class="col" data-c="fill"></span><label id="nofill"><input type="checkbox" id="nof"> Aucun</label></div></div>
+    <div id="pstroke"><h2 id="lstroke">Contour</h2><div class="row"><span class="col" data-c="stroke"></span><input type="number" id="swi" min="0" max="50" step="0.1" aria-label="Épaisseur en mm"> mm</div><div class="row" id="rdash"><select id="dash" class="w" aria-label="Style de trait"><option value="">Trait plein</option><option value="6,4">Tirets</option><option value="0,2.5">Pointillés</option><option value="8,3,0,3">Tiret point</option></select></div></div>
+    <div id="pshadow"><label><input type="checkbox" id="shad"> Ombre portée</label></div>
+    <div id="psvg"><h2>Couleurs de l’élément</h2><div id="sc"></div></div>
+    <h2>Aligner sur</h2>
+    <select id="alref" class="w"><option value="auto">Sélection, ou page si élément seul</option><option value="page">La page</option><option value="margin">Les marges</option><option value="spread">La double page</option></select>
+    <div class="ib" id="aligns"></div>
+    <div class="row"><label>Écart <input type="number" id="gapd" value="4" min="0" step="0.5"> mm</label><button data-do="gaph" title="Écart fixe horizontal">↔</button><button data-do="gapv" title="Écart fixe vertical">↕</button></div>
+    <div class="g"><button data-do="samew">Même largeur</button><button data-do="sameh">Même hauteur</button></div>
+  </div>
+</aside>
+</main>
+<input type="file" id="fimg" accept="image/*,.svg" multiple hidden><input type="file" id="fprj" accept=".album" hidden><input type="file" id="fcov" accept=".json,application/json" hidden>
+<datalist id="pal"></datalist>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="dsetup"><form method="dialog"><h3 id="dst"></h3>
+  <label>Format<select id="dpre"></select></label>
+  <div class="g"><label>Largeur d’une page (mm)<input type="number" id="dw" min="50" max="600" step="0.5" required></label><label>Hauteur (mm)<input type="number" id="dh" min="50" max="600" step="0.5" required></label><label>Fond perdu (mm)<input type="number" id="db" min="0" max="20" step="0.5" required></label><label id="dnl">Nombre de pages<input type="number" id="dn" min="2" max="200" step="2" required></label><label>Marge extérieure (mm)<input type="number" id="dmo" min="0" max="100" step="0.5" required></label><label>Marge intérieure (mm)<input type="number" id="dmi" min="0" max="100" step="0.5" required></label></div>
+  <label><input type="checkbox" id="ds"> La première et la dernière page sont seules</label>
+  <p class="hint">Le fond perdu est la bande coupée par l’imprimeur, souvent 3 mm. Vérifie la valeur qu’il demande.</p>
+  <menu><button value="no" formnovalidate>Annuler</button><button class="p" id="dok" value="ok"></button></menu></form></dialog>
+
+<dialog id="dauto"><form method="dialog"><h3>Remplir l’album</h3><p id="ainfo"></p>
+  <label>Méthode<select id="amode"><option value="new">Mettre en page les pages vides, et en ajouter si besoin</option><option value="frames">Remplir seulement les cadres vides</option></select></label>
+  <label id="anl">Photos par page<select id="an"><option value="0">Varié (1 à 4)</option><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option></select></label>
+  <p class="hint">Les photos sont placées dans l’ordre de la bibliothèque. Tu pourras annuler d’un Ctrl+Z.</p>
+  <menu><button value="no">Annuler</button><button class="p" value="ok">Remplir</button></menu></form></dialog>
+
+<dialog id="dexp"><h3>Exporter pour l’impression</h3>
+  <div class="g"><label>Fichier<select id="xf"><option value="pages">PDF, une page par feuille</option><option value="spreads">PDF en doubles pages</option><option value="jpg">Images JPG dans un ZIP</option></select></label>
+  <label>Résolution<select id="xd"><option value="150">150 dpi (relecture)</option><option value="300" selected>300 dpi (impression)</option><option value="400">400 dpi</option><option value="600">600 dpi (très lourd)</option></select></label>
+  <label>Compression<select id="xq"><option value="0.95">Haute qualité</option><option value="1">Qualité maximale</option><option value="0.85">Fichier léger</option></select></label>
+  <label>Pages<input id="xr" placeholder="Toutes, ou 1-4, 7"></label></div>
+  <label><input type="checkbox" id="xb" checked> Inclure le fond perdu</label><label id="xml"><input type="checkbox" id="xm"> Ajouter les traits de coupe</label>
+  <p id="xinfo"></p><h4>Contrôle avant impression</h4><div id="check"></div>
+  <div id="xprog" hidden><progress id="xp"></progress><span id="xt"></span></div>
+  <menu><button id="xno">Fermer</button><button class="p" id="xgo">Exporter</button></menu></dialog>
+<script src="album-fichiers.js"></script><script src="album.js"></script>
+</body></html>
