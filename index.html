@@ -31,6 +31,7 @@ input[type=number]{width:70px}input[type=text]{width:100px}input[type=color]{pad
 #lib{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}#lib img{width:100%;height:64px;object-fit:cover;border-radius:4px;cursor:pointer;border:1px solid var(--bd)}
 small{color:var(--mu)}
 @media(max-width:900px){main{grid-template-columns:1fr;height:auto}#stage{height:70vh;order:-1}aside{border:0;border-top:1px solid var(--bd)}}
+#br{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;max-height:330px;overflow:auto}#br button{padding:4px;height:70px;background:#fff}#br img{width:100%;height:100%;object-fit:contain;display:block}#br button:disabled{opacity:.4}
 </style></head><body>
 <header><h1>Atelier Couverture</h1><a href="album.html" style="color:inherit">Créer un album</a>
 <div class="row"><button id="prjs">Enregistrer le projet</button><button id="prjo">Ouvrir un projet</button><input type="file" id="prjf" accept=".json,application/json" hidden><small id="prjt"></small><label class="row" style="gap:4px">Taille <input type="range" id="ex" min="0.5" max="8" step="0.1" value="3" style="width:130px"></label><input type="number" id="pw" min="100" step="10" style="width:84px" aria-label="Largeur d’export en pixels"><small>px de large</small><span class="row" id="qx" style="gap:4px"></span>
@@ -47,12 +48,16 @@ small{color:var(--mu)}
 <h2>Texte</h2>
 <button id="addt" style="width:100%">+ Ajouter un titre</button>
 <h2>Polices</h2><div id="fonts"></div>
-<h2>Illustrations Pixabay</h2><div class="row"><input type="text" id="pq" placeholder="ex. fleur, étoile…" style="flex:1;min-width:0"><button id="pg">Chercher</button></div><small>Trouve des SVG sur Pixabay, télécharge-les, puis importe-les ci-dessous.</small>
+<h2>Banques d’images</h2>
+<select id="bt" style="width:100%" aria-label="Type d’image"><option value="color">Illustrations en couleur</option><option value="mono">Pictogrammes et silhouettes</option><option value="draw">Dessins libres (SVG)</option><option value="photo">Photos et gravures libres</option></select>
+<div class="row" style="margin-top:6px;flex-wrap:nowrap"><input type="text" id="pq" placeholder="ex. fleur, étoile…" aria-label="Mot à chercher" style="flex:1;min-width:0"><button id="bg">Chercher</button></div>
+<small id="bi" role="status">Un clic ajoute l’élément sur la page.</small><div id="br"></div><button id="bm" hidden style="width:100%;margin-top:6px">Voir plus</button>
+<button id="pg" style="width:100%;margin-top:6px">Chercher sur Pixabay ↗</button>
 <div id="pr" hidden style="margin-top:6px"><a id="pl" href="#" target="_blank" rel="noopener noreferrer">Ouvrir Pixabay ↗</a><div class="row" style="margin-top:4px"><input type="text" id="pu" readonly style="flex:1;min-width:0"><button id="pc">Copier</button></div><small>Si rien ne s’ouvre, copie ce lien et colle-le dans un nouvel onglet.</small></div>
 <h2>Images</h2>
 <input type="file" id="up" accept="image/*,.svg" multiple hidden>
 <button style="width:100%" onclick="up.click()">+ Importer images / SVG</button>
-<div id="lib"></div><small>Vos images restent dans cette session.</small>
+<div id="lib"></div><small>Tu peux aussi déposer une image sur la page, ou la coller avec Ctrl+V.</small>
 </aside>
 <div id="stage"><canvas id="c"></canvas></div>
 <aside class="r">
@@ -171,7 +176,7 @@ const stt=t=>{$('#prjt').textContent=t;setTimeout(()=>$('#prjt').textContent='',
 async function saveFile(blob,fn){const d=window.claude?await claude.use('downloads').catch(()=>null):null;if(d)await d.save({filename:fn,data:blob});else{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}}
 $('#prjs').onclick=async()=>{try{cv.discardActiveObject();const j={app:'atelier-couverture',v:1,W,H,M,cv:cv.toJSON()};await saveFile(new Blob([JSON.stringify(j)],{type:'application/json'}),'projet-couverture.json');stt('Projet enregistré.')}catch(e){if(!e||e.code!='declined')stt('Échec de l’enregistrement.')}};
 $('#prjo').onclick=()=>$('#prjf').click();
-$('#prjf').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=async()=>{try{const j=JSON.parse(r.result);if(j.app!='atelier-couverture')throw 0;const fam=new Set,walk=o=>{o.fontFamily&&fam.add(o.fontFamily);(o.objects||[]).forEach(walk)};(j.cv.objects||[]).forEach(walk);await Promise.all([...fam].map(loadF));W=j.W;H=j.H;if(j.M)M=j.M;$('#w').value=+(W/U).toFixed(2);$('#h').value=+(H/U).toFixed(2);cv.loadFromJSON(j.cv,()=>{fit();stt('Projet ouvert.')})}catch(err){stt('Fichier de projet invalide.')}};r.readAsText(f)};$('#pq').onkeydown=e=>{if(e.key=='Enter')px()};
+$('#prjf').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=async()=>{try{const j=JSON.parse(r.result);if(j.app!='atelier-couverture')throw 0;const fam=new Set,walk=o=>{o.fontFamily&&fam.add(o.fontFamily);(o.objects||[]).forEach(walk)};(j.cv.objects||[]).forEach(walk);await Promise.all([...fam].map(loadF));W=j.W;H=j.H;if(j.M)M=j.M;$('#w').value=+(W/U).toFixed(2);$('#h').value=+(H/U).toFixed(2);cv.loadFromJSON(j.cv,()=>{fit();stt('Projet ouvert.')})}catch(err){stt('Fichier de projet invalide.')}};r.readAsText(f)};
 function arr(fn){const a=cv.getActiveObjects();if(!a.length)return;cv.discardActiveObject();const R=a.map(o=>o.getBoundingRect(true,true));fn(a,R);a.forEach(o=>o.setCoords());cv.setActiveObject(a.length>1?new fabric.ActiveSelection(a,{canvas:cv}):a[0]);cv.requestRenderAll()}
 const mv=(o,dx,dy)=>o.set({left:o.left+dx,top:o.top+dy});
 document.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>arr((a,R)=>{const m=b.dataset.al;let bx;if(a.length>1){const l=Math.min(...R.map(r=>r.left)),t=Math.min(...R.map(r=>r.top));bx={left:l,top:t,width:Math.max(...R.map(r=>r.left+r.width))-l,height:Math.max(...R.map(r=>r.top+r.height))-t}}else bx={left:0,top:0,width:W,height:H};
@@ -187,4 +192,4 @@ cv.on('object:moving',e=>{G=[];if(!$('#sn').checked)return;const o=e.target,th=8
 cv.on('mouse:up',()=>{if(G.length){G=[];cv.requestRenderAll()}});
 cv.on('after:render',()=>{if(!G.length)return;const c=cv.getContext(),z=cv.getZoom();c.save();c.strokeStyle='#ff2d87';c.lineWidth=1;c.setLineDash([4,3]);G.forEach(([t,v])=>{c.beginPath();if(t=='v'){c.moveTo(v*z,0);c.lineTo(v*z,H*z)}else{c.moveTo(0,v*z);c.lineTo(W*z,v*z)}c.stroke()});c.restore()});
 loadF(font).then(fit);fit();
-</script></body></html>
+</script><script src="banques.js"></script></body></html>
