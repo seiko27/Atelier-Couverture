@@ -34,8 +34,8 @@ small{color:var(--mu)}
 </style></head><body>
 <header><h1>Atelier Couverture</h1><a href="album.html" style="color:inherit">Créer un album</a>
 <div class="row"><button id="prjs">Enregistrer le projet</button><button id="prjo">Ouvrir un projet</button><input type="file" id="prjf" accept=".json,application/json" hidden><small id="prjt"></small><label class="row" style="gap:4px">Taille <input type="range" id="ex" min="0.5" max="8" step="0.1" value="3" style="width:130px"></label><input type="number" id="pw" min="100" step="10" style="width:84px" aria-label="Largeur d’export en pixels"><small>px de large</small><span class="row" id="qx" style="gap:4px"></span>
-<select id="fmt"><option value="png">PNG (sans perte)</option><option value="jpg">JPG (qualité max)</option></select>
-<button class="p" id="dl">Télécharger l’image</button></div></header>
+<select id="fmt" aria-label="Format du fichier"><option value="pdf">PDF (impression)</option><option value="png">PNG (sans perte)</option><option value="jpg">JPG (qualité max)</option></select>
+<button class="p" id="dl">Télécharger</button></div></header>
 <main>
 <aside>
 <h2>Page</h2>
@@ -77,6 +77,7 @@ small{color:var(--mu)}
 <div class="g" style="margin-top:6px"><button data-a="left">Gauche</button><button data-a="center">Centre</button><button data-a="right">Droite</button><label style="grid-column:1/-1;display:flex;gap:6px;align-items:center">Espacement <input type="range" id="sp" min="-200" max="1000" value="200" style="flex:1;min-width:0"><input type="number" id="spn" min="-200" max="1000" value="200" style="width:64px"></label></div>
 <p><small>Double-clic sur un texte pour le modifier. Touche Suppr pour effacer.</small></p>
 </aside></main>
+<script src="album-fichiers.js"></script>
 <script>
 const $=s=>document.querySelector(s),U=40;
 let W=24*U,H=32*U,cur='#1D1B18',font='Playfair Display';
@@ -152,11 +153,13 @@ $('#ex').oninput=e=>{M=+e.target.value;upd()};$('#pw').onchange=e=>{M=+e.target.
 const lib=$('#lib');
 $('#up').onchange=e=>{[...e.target.files].forEach(f=>{const sv=f.type=='image/svg+xml'||/\.svg$/i.test(f.name),r=new FileReader();r.onload=()=>{const im=new Image(),src=sv?'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(r.result):r.result;im.src=src;im.title=f.name;im.onclick=()=>sv?addSvg(r.result):fabric.Image.fromURL(src,i=>{i.scale(Math.min(1,W*.6/i.width,H*.6/i.height));add(i)});lib.prepend(im)};sv?r.readAsText(f):r.readAsDataURL(f)});e.target.value=''};
 function addSvg(t){fabric.loadSVGFromString(t,(o,opt)=>{if(!o||!o.length)return msg('SVG illisible ou vide.');const g=fabric.util.groupSVGElements(o,opt);g.scale(Math.min(W*.5/g.width,H*.5/g.height));add(g)})}
+/* PDF d'une page au format réel de la couverture. */
+async function toPdf(jpg,pw,ph){const w=W/U*10,h=H/U*10,box=[0,0,w,h],s=new DownloadSink('','application/pdf'),p=new PdfWriter(s);await p.begin();await p.page({w,h,trim:box,bleed:box,img:box,blob:jpg,pw,ph});await p.end('Couverture');return new Blob(s.parts,{type:'application/pdf'})}
 $('#dl').onclick=async()=>{const b=$('#dl'),t=b.textContent;b.textContent='Génération…';b.disabled=true;
  try{cv.discardActiveObject();const f=$('#fmt').value,m=M;await Promise.all([...new Set(cv.getObjects().map(o=>o.fontFamily).filter(Boolean))].map(loadF));fabric.util.clearFabricFontCache();cv.getObjects().forEach(o=>{if(o.type=='i-text'){o.initDimensions();o.setCoords()}});cv.setZoom(1);cv.setDimensions({width:W,height:H});
   let c;try{c=cv.toCanvasElement(m)}finally{fit()}
-  const blob=await new Promise(r=>c.toBlob(r,f=='jpg'?'image/jpeg':'image/png',0.98));
-  const fn=`couverture-${Math.round(W*M)}x${Math.round(H*M)}.${f}`,d=window.claude?await claude.use('downloads').catch(()=>null):null;
+  let blob=await new Promise(r=>c.toBlob(r,f=='png'?'image/png':'image/jpeg',0.98));if(!blob)throw new Error('Image trop grande : essayez une taille plus petite.');if(f=='pdf')blob=await toPdf(blob,c.width,c.height);
+  const cm=v=>String(+(v/U).toFixed(2)).replace('.',','),fn=f=='pdf'?`couverture-${cm(W)}x${cm(H)}cm.pdf`:`couverture-${Math.round(W*M)}x${Math.round(H*M)}.${f}`,d=window.claude?await claude.use('downloads').catch(()=>null):null;
   if(d)await d.save({filename:fn,data:blob});else{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}}
  catch(e){if(e.code!='declined')alert(e.message||'Échec de l’export (essayez une taille plus petite).')}
  b.textContent=t;b.disabled=false};
